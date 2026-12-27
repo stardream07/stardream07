@@ -7,7 +7,7 @@
 
 <img align="right" width="76" src="./assets/aster.webp" alt="Aster, the keeper of the archive, asleep on the job.">
 
-I go by **Starlight**. I’m a student developer from the hills with a **9.4 CGPA**. I love a good mystery. Sometimes it’s a murder in a sealed study. Sometimes it’s the ₹20 missing from a test cart.
+I go by **Starlight**. I’m a student developer from the hills. I love a good mystery. Sometimes it’s a murder in a sealed study. Sometimes it’s the ₹20 missing from a test cart.
 
 I’m looking for a **software development internship**.
 
