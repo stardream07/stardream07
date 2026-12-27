@@ -1,6 +1,8 @@
 <p><picture>
-  <source media="(max-width: 700px)" srcset="./assets/winter-court-small.webp">
-  <img width="100%" src="./assets/winter-court.webp" alt="Inderpreet Kaur · Software Developer. A dragon crosses the moon above the Winter Court.">
+  <source media="(max-width: 700px) and (prefers-reduced-motion: reduce)" srcset="./assets/winter-court-small.webp">
+  <source media="(prefers-reduced-motion: reduce)" srcset="./assets/winter-court.webp">
+  <source media="(max-width: 700px)" srcset="./assets/flight-small.webp">
+  <img width="100%" src="./assets/flight.webp" alt="Inderpreet Kaur · Software Developer. A dragon crosses the moon above the Winter Court.">
 </picture></p>
 
 <img align="right" width="76" src="./assets/aster.webp" alt="Aster, the keeper of the archive, asleep on the job.">
@@ -25,3 +27,8 @@ I’m looking for a **software development internship**.
 - **[Read the Velaris game engine](https://github.com/stardream07/Velaris/blob/main/js/game-engine.js)** — Each guild hears from different witnesses. I track clues separately so you can solve the case on any of the three routes.
 
 </details>
+
+<p><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="./assets/winter-calendar-still.svg">
+  <img width="100%" src="./assets/winter-calendar.svg" alt="Winter Court contribution calendar, captured 27 December 2026. Aster lights up 61 towers for 61 active days and 404 contributions. Taller towers mark days with more contributions.">
+</picture></p>
