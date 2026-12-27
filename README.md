@@ -7,9 +7,11 @@
 
 <img align="right" width="76" src="./assets/aster.webp" alt="Aster, the keeper of the archive, asleep on the job.">
 
-I go by **Starlight**. I’m a student developer from the hills, and I love a good mystery. Sometimes it’s a murder in a sealed study. Sometimes it’s the ₹20 missing from a test cart.
+I go by **Starlight**. I’m a student developer from the hills with a **9.4 CGPA**. I love a good mystery. Sometimes it’s a murder in a sealed study. Sometimes it’s the ₹20 missing from a test cart.
 
 I’m looking for a **software development internship**.
+
+[inderpreet2k6@gmail.com](mailto:inderpreet2k6@gmail.com) &nbsp; · &nbsp; [LinkedIn](https://www.linkedin.com/in/inderpreet-k-578025371/) &nbsp; · &nbsp; [Résumé](https://drive.google.com/file/d/1utY2Hc8AowvPnuwFb9NGqp5zZz0F0kLO/view?usp=drive_link)
 
 <p align="center">
   <a href="https://github.com/stardream07/Nyxoria"><picture><source media="(max-width: 980px)" srcset="./assets/nyxoria-small.webp"><img width="49%" src="./assets/nyxoria.webp" alt="I. Nyxoria — a fanfiction archive where writers design the reading room"></picture></a>
