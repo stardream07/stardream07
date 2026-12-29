@@ -32,5 +32,5 @@ I’m looking for a **software development internship**.
 
 <p><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="./assets/winter-calendar-still.svg">
-  <img width="100%" src="./assets/winter-calendar.svg" alt="Winter Court contribution calendar, captured 27 December 2026. Aster lights up 61 towers for 61 active days and 404 contributions. Taller towers mark days with more contributions.">
+  <img width="100%" src="./assets/winter-calendar.svg" alt="Winter Court contribution calendar through 29 December 2026. 419 contributions across 63 active days. Taller towers mark busier days.">
 </picture></p>
