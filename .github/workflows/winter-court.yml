@@ -1,0 +1,234 @@
+name: Winter Court calendar
+
+on:
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/winter-court.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: winter-court
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && github.repository == 'stardream07/stardream07'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Rebuild the calendar from the public GitHub contribution graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LC_ALL: C.UTF-8
+        shell: python3 {0}
+        run: |
+          """Redraw the data layers of the existing Winter Court calendar. No dependencies."""
+          import datetime as dt
+          import json
+          import math
+          import os
+          import re
+          import time
+          import urllib.error
+          import urllib.request
+          import xml.etree.ElementTree as XML
+          from pathlib import Path
+
+          DATE = dt.date
+          DAY = dt.timedelta(days=1)
+          QUERY = """
+          query WinterCourt($login: String!, $start: DateTime!, $end: DateTime!) {
+            user(login: $login) {
+              contributionsCollection(from: $start, to: $end) {
+                contributionCalendar {
+                  totalContributions
+                  weeks { contributionDays { date contributionCount } }
+                }
+              }
+            }
+          }
+          """
+
+
+          def get_days(now):
+              today = now.date()
+              start = today.replace(month=1, day=1)
+              variables = {"login": os.environ["GITHUB_REPOSITORY_OWNER"],
+                           "start": f"{start}T00:00:00Z",
+                           "end": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+              req = urllib.request.Request(
+                  "https://api.github.com/graphql",
+                  data=json.dumps({"query": QUERY, "variables": variables}).encode(),
+                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                           "Content-Type": "application/json", "User-Agent": "winter-court-calendar"})
+              for attempt in range(3):
+                  try:
+                      with urllib.request.urlopen(req, timeout=30) as response:
+                          result = json.load(response)
+                      break
+                  except (urllib.error.URLError, TimeoutError) as exc:
+                      if attempt == 2 or getattr(exc, "code", 500) < 500:
+                          raise
+                      time.sleep(3 * (attempt + 1))
+              if result.get("errors"):
+                  raise RuntimeError("GitHub GraphQL: " + result["errors"][0]["message"])
+              calendar = result["data"]["user"]["contributionsCollection"]["contributionCalendar"]
+              days = {}
+              for week in calendar["weeks"]:
+                  for day in week["contributionDays"]:
+                      date = DATE.fromisoformat(day["date"])
+                      if not start <= date <= today:
+                          continue
+                      count = day["contributionCount"]
+                      if date in days or type(count) is not int or count < 0:
+                          raise ValueError(f"Invalid contribution data for {date}")
+                      days[date] = count
+              if len(days) != (today - start).days + 1 or sum(days.values()) != calendar["totalContributions"]:
+                  raise ValueError("Incomplete calendar from GitHub. Keeping the previous artwork.")
+              return days
+
+
+          def replace_once(text, pattern, value):
+              updated, matches = re.subn(pattern, lambda m: m[1] + value + m[2], text)
+              if matches != 1:
+                  raise ValueError(f"Expected one match for {pattern}, found {matches}")
+              return updated
+
+
+          def number(n):
+              return f"{n:.1f}".removesuffix(".0")
+
+
+          def draw(svg, days, motion, heights):
+              today = max(days)
+              jan1 = today.replace(month=1, day=1)
+              start = jan1 - ((jan1.weekday() + 1) % 7) * DAY
+              last = DATE(today.year, 12, 31)
+              columns = (last - start).days // 7 + 1
+              total = sum(days.values())
+              active = sum(n > 0 for n in days.values())
+              latest = max((d for d, n in days.items() if n), default=None)
+              label = f"{total} contribution" + ("" if total == 1 else "s")
+              until = f"{today.day} {today:%B %Y}"
+              towers = f"{active} active day" + ("" if active == 1 else "s")
+              title = f"Winter Court · {label} from 1 January to {until}"
+              desc = f"Each tile is a day. Taller towers mark busier days. {towers} this year."
+              if motion:
+                  desc += " Aster lights the towers as he flies by."
+              if total == 0 and re.search(rf"<title>Winter Court · [1-9][^<]* {today.year}</title>", svg):
+                  raise ValueError("Unexpected empty response for an active year. Keeping the previous calendar.")
+              svg = replace_once(svg, r"(<title>Winter Court · )[^<]+(</title>)", title.split(" · ", 1)[1])
+              svg = replace_once(svg, r"(<desc>)[^<]*(</desc>)", desc)
+              svg = replace_once(svg, r'(<text [^>]*font-size="21"[^>]*>)1 JAN[^<]*(</text>)',
+                                 f"1 JAN  —  {today.day} {today:%b %Y}".upper())
+              svg = replace_once(svg, r'(<text [^>]*font-size="59"[^>]*>)[^<]*(</text>)', label)
+
+              # Preserve tile coordinates, ice shades and Aster’s original timing.
+              # Fit the rare 54-week leap year to the same board.
+              first = svg.index('<use xlink:href="#ice')
+              snow = svg.index('<circle class="snow"', first)
+              old = re.findall(r'<use xlink:href="#ice([0-4])" x="([\d.]+)" y="([\d.]+)"', svg[first:snow])
+              if len(old) not in (371, 378) or not heights:
+                  raise ValueError("Unrecognized Winter Court layout")
+              timings = {(x, y): delay for x, y, delay in re.findall(
+                  r'<g transform="translate\(([\d.]+) ([\d.]+)\)[^>]*><title>[^<]*</title>'
+                  r'<g class="body" style="(animation-delay:-[\d.]+s)">', svg[first:snow])}
+              tiles, halos, buildings = [], [], []
+              for row in range(7):
+                  for week in reversed(range(columns)):
+                      date = start + (7 * week + row) * DAY
+                      count = days.get(date, 0)
+                      if len(old) == columns * 7:
+                          shade, x, y = old[len(tiles)]
+                      else:
+                          shade = "4"
+                          x = number(94.4 + 1172.2 * week / (columns - 1) + row * 6.2)
+                          y = number(294.3 - 146 * week / (columns - 1) + row * 15.45)
+                      if count:
+                          shade = "4"
+                      elif shade == "4":
+                          shade = str((week * 17 + row * 11) % 3)
+                      tiles.append(f'<use xlink:href="#ice{shade}" x="{x}" y="{y}" />')
+                      if not count:
+                          continue
+                      halos.append(f'<use xlink:href="#glow" x="{x}" y="{y}" opacity=".64"/>')
+
+                      # Use original roofs, lamps and walls. For a new count interpolate
+                      # height using the artwork's square-root scale. Keep flags in frame.
+                      model = min(heights, key=lambda n: (abs(n - count), n))
+                      ceiling = 91.3 + 2.5 * (1 - 36 / count)
+                      target = 8.5 + 13.8 * math.sqrt(count) if count <= 36 else ceiling
+                      scale = "" if count == model else f" scale(1 {target / heights[model]:.5f})"
+                      # Aster crosses x=-110 to 1510 in the first 80% of a 12-second loop.
+                      delay = timings.get((x, y), f"animation-delay:{number((float(x) + 110) * 9.6 / 1620 - 12)}s") if motion else ""
+                      top = f"transform:translateY(-{number(heights[model])}px);"
+                      if motion:
+                          top += f"animation-name:cap{model};{delay}"
+                      star = ""
+                      if date == latest:
+                          peak = 9 + 3.2 * math.sqrt(model) + (12 if model >= 8 else 0)
+                          star = f'<use xlink:href="#star" x="1" y="-{number(peak)}" class="spark"/>'
+                      buildings.append(
+                          f'<g transform="translate({x} {y}){scale}" data-date="{date}" data-count="{count}">'
+                          f'<title>{date:%b}{date.day} · {count}</title>'
+                          f'<g class="body" style="{delay}"><use xlink:href="#wall{model}" x="0" y="0" />'
+                          f'<g class="light" style="{delay}"><use xlink:href="#lamps{model}" x="0" y="0" /></g></g>'
+                          f'<g class="top" style="{top}"><use xlink:href="#cap{model}" x="0" y="0" />{star}</g></g>')
+              if len(buildings) != active:
+                  raise ValueError("A day was lost during layout")
+              updated = svg[:first] + "".join(tiles + halos + buildings) + svg[snow:]
+              root = XML.fromstring(updated)
+              ids = {el.get("id") for el in root.iter() if el.get("id")}
+              for element in root.iter():
+                  ref = element.get("{http://www.w3.org/1999/xlink}href", "")
+                  if ref.startswith("#") and ref[1:] not in ids:
+                      raise ValueError(f"Missing artwork {ref}")
+              return updated, f"Winter Court contribution calendar through {until}. {label} across {towers}. Taller towers mark busier days."
+
+
+          def main():
+              days = get_days(dt.datetime.now(dt.timezone.utc))
+              animated = Path("assets/winter-calendar.svg")
+              still = Path("assets/winter-calendar-still.svg")
+              readme = Path("README.md")
+              art = animated.read_text(encoding="utf-8")
+              heights = {int(n): float(h) for n, h in re.findall(
+                  r"@keyframes cap(\d+)\{0%,100%\{transform:translateY\(-([\d.]+)px\)", art)}
+              if not all(key in art for key in ("@keyframes messenger", "prefers-reduced-motion", 'class="runner"')):
+                  raise ValueError("Missing flight animation or reduced-motion rules")
+              normal, alt = draw(art, days, True, heights)
+              reduced, _ = draw(still.read_text(encoding="utf-8"), days, False, heights)
+              original = readme.read_bytes().decode("utf-8")
+              description = replace_once(original, r'(<img [^>]*src="\./assets/winter-calendar\.svg"[^>]*alt=")[^"]*(")', alt)
+              # Don't write anything until both images and the README have passed validation.
+              for path, text in [(animated, normal), (still, reduced), (readme, description)]:
+                  if path.read_bytes() != text.encode("utf-8"):
+                      path.write_bytes(text.encode("utf-8"))
+              print(alt)
+
+
+          if __name__ == "__main__":
+              main()
+
+      - name: Publish only changes to the calendar and its accessible description
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add -- README.md assets/winter-calendar.svg assets/winter-calendar-still.svg
+          if git diff --cached --quiet; then
+            echo "The calendar is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh the Winter Court contribution calendar"
+          git push origin HEAD:main
