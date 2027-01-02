@@ -32,5 +32,5 @@ I’m looking for a **software development internship**.
 
 <p><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="./assets/winter-calendar-still.svg">
-  <img width="100%" src="./assets/winter-calendar.svg" alt="Winter Court contribution calendar through 1 January 2027. 0 contributions across 0 active days. Taller towers mark busier days.">
+  <img width="100%" src="./assets/winter-calendar.svg" alt="Winter Court contribution calendar through 2 January 2027. 0 contributions across 0 active days. Taller towers mark busier days.">
 </picture></p>
